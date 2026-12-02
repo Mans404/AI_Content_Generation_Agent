@@ -19,7 +19,7 @@ from src.schemas.companies import (
 router = APIRouter()
 
 MAX_LIST_ITEMS = 20
-MAX_POSTS_PER_WEEK = 21
+MAX_DESIGNS_PER_MONTH = 10
 
 DoctorName = Annotated[
     str,
@@ -39,24 +39,26 @@ async def create_companies_route(
     doctor_name: DoctorName = Form(...),
     doctor_specialization: DoctorSpecialization = Form(DoctorSpecialization.OTHER),
     yourPicture: UploadFile | None = File(None),
+    logo: UploadFile | None = File(None),
     language: DoctorLanguage = Form(DoctorLanguage.EN),
     audiences: list[DoctorProfileItem] = Form([], max_length=MAX_LIST_ITEMS),
     types_of_medical_procedures: list[DoctorProfileItem] = Form(
         [], max_length=MAX_LIST_ITEMS
     ),
     strengths: list[DoctorProfileItem] = Form([], max_length=MAX_LIST_ITEMS),
-    posts_per_week: int = Form(3, ge=1, le=MAX_POSTS_PER_WEEK),
+    designs_per_month: int = Form(10, ge=1, le=MAX_DESIGNS_PER_MONTH),
 ) -> DoctorDataResponse:
     doctor_response, created = await create_or_update_company(
         owner_id=current_user.id,
         doctor_name=doctor_name,
         doctor_specialization=doctor_specialization,
         yourPicture=yourPicture,
+        logo=logo,
         language=language,
         audiences=audiences,
         types_of_medical_procedures=types_of_medical_procedures,
         strengths=strengths,
-        posts_per_week=posts_per_week,
+        designs_per_month=designs_per_month,
     )
     response.status_code = (
         status.HTTP_201_CREATED if created else status.HTTP_200_OK

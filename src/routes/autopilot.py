@@ -10,6 +10,7 @@ from src.controllers.autopilot import (
     preview_autopilot_run,
     reschedule_autopilot_post,
 )
+from src.controllers.autopilot import resume_autopilot_run
 from src.jwt.auth import CurrentUser
 from src.schemas.autopilot import (
     AutopilotPostStatus,
@@ -79,3 +80,11 @@ async def list_autopilot_runs_route(
     limit: int = Query(20, ge=1, le=50),
 ) -> list[AutopilotRunSummary]:
     return await list_autopilot_runs(current_user.id, limit)
+
+
+@router.post("/autopilot/runs/{run_id}/resume", response_model=AutopilotRunStatus)
+async def resume_autopilot_run_route(
+    run_id: UUID,
+    current_user: CurrentUser,
+) -> AutopilotRunStatus:
+    return await resume_autopilot_run(current_user.id, run_id)

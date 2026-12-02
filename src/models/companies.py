@@ -42,6 +42,7 @@ class DoctorModel(Base):
         nullable=False,
     )
     picture_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    logo_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     doctor_specialization: Mapped[DoctorSpecialization] = mapped_column(
     SQLAlchemyEnum(
         DoctorSpecialization,
@@ -68,9 +69,9 @@ class DoctorModel(Base):
         nullable=False,
         default=list,
     )
-    posts_per_week: Mapped[int] = mapped_column(
+    designs_per_month: Mapped[int] = mapped_column(
         nullable=False,
-        default=3,
+        default=10,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

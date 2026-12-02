@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from src.agents.design_image_agent import GeneratedImage, design_image_agent
+from src.services.logo_stamp import load_logo, stamp_image
 from src.database.companies import async_session_factory
 from src.models.companies import (
     DesignImageGenerationModel,
@@ -21,6 +22,7 @@ from src.schemas.companies import (
     DesignImageGenerationResponse,
     DesignImageResponse,
 )
+from src.services import autopilot_state as st
 from src.services.storage import DESIGN_IMAGES_BUCKET, supabase_storage
 
 logger = logging.getLogger(__name__)
@@ -217,6 +219,8 @@ async def generate_all_design_images(
                     succeeded.append((prompt_index, result))
 
             if succeeded:
+                logo = await load_logo(owner_id)
+                succeeded = [(i, stamp_image(img, logo)) for i, img in succeeded]
                 generations = await _persist_new_generations(ctx, succeeded)
 
             if not generations:
@@ -266,7 +270,25 @@ async def regenerate_design_image(
         prompt = f"{prompt}\n\nAdjustments requested by the user: {feedback.strip()}"
 
     async with _lock_for(generation_id):
-        generated = await design_image_agent.generate(prompt)
+        ################
+        reserved = await st.reserve_regen(owner_id, generation_id)
+        if reserved == "already_regenerated":
+            raise HTTPException(
+                status_code=409,
+                detail="This image was already regenerated once.",
+            )
+        if reserved == "budget":
+            raise HTTPException(
+                status_code=409,
+                detail="The monthly regeneration limit has been reached.",
+            )
+        try:
+            generated = await design_image_agent.generate(prompt)
+        except Exception:
+            await st.refund_regen(owner_id, generation_id)
+            raise
+        ################
+        generated = stamp_image(generated, await load_logo(owner_id))
         new_path = _temporary_path(uuid4(), generated.extension)
         await supabase_storage.upload(
             DESIGN_IMAGES_BUCKET,

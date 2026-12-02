@@ -110,6 +110,18 @@ async def cancel_autopilot_run(owner_id: UUID, run_id: UUID) -> AutopilotRunStat
         raise HTTPException(status_code=409, detail="The run is no longer cancellable.")
     return await get_autopilot_run(owner_id, run_id)
 
+async def resume_autopilot_run(owner_id: UUID, run_id: UUID) -> AutopilotRunStatus:
+    async with async_session_factory() as session:
+        run = await _owned_run(session, owner_id, run_id)
+        if run.status != "needs_attention":
+            raise HTTPException(
+                status_code=409,
+                detail="Only a run that needs attention can be resumed.")
+    if not await st.resume_run(run_id):
+        raise HTTPException(status_code=409, detail="The run can no longer be resumed.")
+    return await get_autopilot_run(owner_id, run_id)
+
+
 async def reschedule_autopilot_post(owner_id: UUID, run_id: UUID, position: int,
                                     when: datetime, schedule=None) -> AutopilotPostStatus:
     try:

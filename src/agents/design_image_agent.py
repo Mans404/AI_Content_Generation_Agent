@@ -11,6 +11,11 @@ load_dotenv()
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "google/gemini-2.5-flash-image"   #google/gemini-2.5-flash-image
 DEFAULT_CONCURRENCY = 3
+CORNER_NOTE = (
+    "\n\nLayout note: keep the top-left corner of the image (about the first 20% "
+    "of the width and height) as plain empty background, with no text, icons or "
+    "decoration, because a logo will be placed there."
+)
 
 
 @dataclass(frozen=True)
@@ -51,7 +56,7 @@ class DesignImageAgent:
 
         payload = {
             "model": model,
-            "messages": [{"role": "user", "content": design_prompt}],
+            "messages": [{"role": "user", "content": design_prompt + CORNER_NOTE}],
             "modalities": modalities,
         }
         headers = {

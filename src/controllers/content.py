@@ -7,6 +7,8 @@ from sqlalchemy import delete, func, select
 from src.agents.caption_llm import caption_llm
 from src.agents.design_prompt_agent import design_prompt_agent
 from src.agents.doctor_agent import doctor_agent
+from src.services.idea_novelty import load_recent_ideas, plan_with_novelty
+from src.services.idea_embeddings import plan_with_embeddings
 from src.controllers.common import build_doctor_context
 from src.database.companies import async_session_factory
 from src.models.companies import (
@@ -84,7 +86,10 @@ async def start_planning(
         doctor, monthly_ideas = company_and_monthly_ideas
 
     doctor_context = build_doctor_context(doctor, monthly_ideas)
-    agent_output = await doctor_agent.start(doctor_context)
+    history = await load_recent_ideas(doctor.id)
+    agent_output, novelty_note = await plan_with_embeddings(
+        doctor_agent.start, doctor_context, history
+    )
     await _save_agent_output(doctor.id, agent_output)
 
     return StartPlanningResponse(
@@ -94,6 +99,7 @@ async def start_planning(
             monthly_ideas.advice_and_matters_that_most_people_find_confusing
         ),
         agent_output=agent_output,
+        novelty_note=novelty_note,
     )
 
 
@@ -142,7 +148,7 @@ async def start_design_prompt_generation(
             "ideas": ideas.ideas,
             "post_types": ideas.post_types,
         },
-        context={"posts_per_week": doctor.posts_per_week},
+        context={"designs_per_month": doctor.designs_per_month},
     )
     design_prompt_output = await design_prompt_agent.start(
         doctor_context,
@@ -200,7 +206,7 @@ async def generate_captions(owner_id: UUID) -> CaptionOutput:
             "ideas": ideas.ideas,
             "post_types": ideas.post_types,
         },
-        context={"posts_per_week": doctor.posts_per_week},
+        context={"designs_per_month": doctor.designs_per_month},
     )
     doctor_context = build_doctor_context(doctor)
     caption_output = await caption_llm.start(

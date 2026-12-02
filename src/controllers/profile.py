@@ -22,6 +22,7 @@ from src.models.companies import (
     MonthlyIdeasModel,
 )
 from src.schemas.companies import DoctorDataResponse, MonthlyIdeasResponse
+from src.services.logo_overlay import MAX_LOGO_BYTES, LogoError, validate_logo
 from src.services.storage import (
     DOCTOR_IMAGES_BUCKET,
     filename_from_path,
@@ -87,6 +88,72 @@ async def _read_and_validate_picture(picture: UploadFile) -> bytes:
     return image_data
 
 
+async def _read_and_validate_logo(logo: UploadFile) -> bytes:
+    """Logo rules: PNG, up to 2 MB. Fails before anything is stored."""
+    try:
+        data = await logo.read(MAX_LOGO_BYTES + 1)
+    finally:
+        await logo.close()
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The uploaded logo is empty.",
+        )
+    if len(data) > MAX_LOGO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="The logo must not exceed 2 MB.",
+        )
+    try:
+        validate_logo(data)
+    except LogoError as error:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=str(error),
+        ) from error
+    return data
+
+
+async def _save_logo(doctor_id: UUID, logo_data: bytes, old_logo_url: str | None) -> str:
+    """Upload the logo, point the profile at it, then delete the old one."""
+    new_path = f"logos/{uuid4()}.png"
+    try:
+        new_url = await supabase_storage.upload(
+            DOCTOR_IMAGES_BUCKET, new_path, logo_data, "image/png"
+        )
+    except Exception:
+        logger.exception("The profile was saved, but the logo upload failed.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The profile was saved, but the logo could not be uploaded. Send the logo again.",
+        )
+    try:
+        async with async_session_factory() as session:
+            row = await session.get(DoctorModel, doctor_id)
+            if row is None:
+                raise RuntimeError("The doctor profile disappeared.")
+            row.logo_path = new_url
+            await session.commit()
+    except Exception:
+        logger.exception("The logo was uploaded, but saving it on the profile failed.")
+        try:
+            await supabase_storage.delete(DOCTOR_IMAGES_BUCKET, new_path)
+        except Exception:
+            logger.warning("Could not remove the unused logo %s", new_path, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The profile was saved, but the logo could not be saved. Send the logo again.",
+        )
+    if old_logo_url:
+        old_path = storage_path_from_url(old_logo_url, DOCTOR_IMAGES_BUCKET)
+        if old_path is not None:
+            try:
+                await supabase_storage.delete(DOCTOR_IMAGES_BUCKET, old_path)
+            except Exception:
+                logger.warning("Could not delete the old logo %s", old_logo_url, exc_info=True)
+    return new_url
+
+
 async def create_or_update_company(
     owner_id: UUID,
     doctor_name: str,
@@ -96,12 +163,17 @@ async def create_or_update_company(
     audiences: list[str],
     types_of_medical_procedures: list[str],
     strengths: list[str],
-    posts_per_week: int,
+    designs_per_month: int,
+    logo: UploadFile | None = None,
 ) -> tuple[DoctorDataResponse, bool]:
     # Validate the upload first: it needs no DB access, so bad files fail fast.
     image_data: bytes | None = None
     if yourPicture is not None:
         image_data = await _read_and_validate_picture(yourPicture)
+
+    logo_data: bytes | None = None
+    if logo is not None:
+        logo_data = await _read_and_validate_logo(logo)
 
     storage_path: str | None = None
     storage_url: str | None = None
@@ -168,7 +240,7 @@ async def create_or_update_company(
                 )
             )
             doctor.strengths = strengths
-            doctor.posts_per_week = posts_per_week
+            doctor.designs_per_month = designs_per_month
 
             await session.commit()
             database_committed = True
@@ -229,6 +301,10 @@ async def create_or_update_company(
                     )
         raise
 
+    logo_url: str | None = saved_doctor.logo_path
+    if logo_data is not None:
+        logo_url = await _save_logo(saved_doctor.id, logo_data, saved_doctor.logo_path)
+
     saved_picture_path = saved_doctor.picture_path
     saved_picture_storage_path = storage_path_from_url(
         saved_picture_path, DOCTOR_IMAGES_BUCKET
@@ -248,11 +324,12 @@ async def create_or_update_company(
             doctor_specialization=saved_doctor.doctor_specialization,
             yourPicture_filename=filename_from_path(saved_picture_path),
             yourPicture_size=picture_size,
+            logo_url=logo_url,
             language=saved_doctor.language,
             audiences=saved_doctor.audiences,
             types_of_medical_procedures=saved_doctor.types_of_medical_procedures,
             strengths=saved_doctor.strengths,
-            posts_per_week=saved_doctor.posts_per_week,
+            designs_per_month=saved_doctor.designs_per_month,
         ),
         created,
     )

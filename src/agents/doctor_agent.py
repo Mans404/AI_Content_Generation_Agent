@@ -24,7 +24,9 @@ model = init_chat_model(
 
 class DoctorAgent:
 
-    async def start(self, Doctor: DoctorContext) -> AgentOutput:
+    async def start(
+        self, Doctor: DoctorContext, avoid_ideas: list[str] | None = None
+    ) -> AgentOutput:
         output_schema = create_model(
             "AgentOutputForRequestedPostCount",
             __base__=AgentOutput,
@@ -48,9 +50,13 @@ class DoctorAgent:
                 Doctor.advice_and_matters_that_most_people_find_confusing
             ),
             strengths=Doctor.strengths,
-            posts_per_week=Doctor.posts_per_week,
+            designs_per_month=Doctor.designs_per_month,
             upcoming_occasions=Doctor.upcoming_occasions,
         )
+
+        from src.services.idea_novelty import avoid_block
+
+        user_prompt += avoid_block(avoid_ideas)
 
         config: RunnableConfig = {
             "configurable": {
@@ -78,7 +84,7 @@ class DoctorAgent:
         )
         return AgentOutput.model_validate(
             response_data,
-            context={"posts_per_week": Doctor.posts_per_week},
+            context={"designs_per_month": Doctor.designs_per_month},
         )
 
 

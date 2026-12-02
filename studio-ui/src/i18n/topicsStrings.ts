@@ -1,0 +1,51 @@
+import type { Lang } from './strings'
+
+const en = {
+  noProfileTitle: 'Start with your practice',
+  noProfileText: 'We need your details first, so the topics fit your clinic.',
+  noProfileBtn: 'Add my details',
+  filled: 'Your topics for {m} are filled in below. Change what you need and save.',
+  empty: 'No topics saved for {m} yet.',
+  offers: 'Offers and news to promote',
+  offersHint: 'For example: free check-up week, new laser device',
+  advice: 'Common questions and confusing topics',
+  adviceHint: 'For example: when to see a dentist, how often to check blood pressure',
+  save: "Save this month's topics",
+  saving: 'Saving...',
+  free: 'Free. No images or captions are created here.',
+  savedFor: 'Saved for {m}.',
+  planLink: 'Plan your posts',
+  ideasTitle: 'Post ideas we prepared for {m}',
+  ideasDone: 'These are the ideas your captions and images are based on.',
+  ideasNone: 'Your ideas appear here once you plan your posts. We create them from your topics.',
+  planBtn: 'Plan new posts',
+  loadFailed: 'We could not load your topics.',
+  saveFailed: 'We could not save your topics. Please try again.',
+  retry: 'Try again',
+}
+
+const ar: typeof en = {
+  noProfileTitle: 'ابدأ ببيانات عيادتك',
+  noProfileText: 'محتاجين بياناتك الأول عشان الموضوعات تناسب عيادتك.',
+  noProfileBtn: 'ضيف بياناتي',
+  filled: 'موضوعات {m} متسجلة تحت. غيّر اللي محتاجه واحفظ.',
+  empty: 'مفيش موضوعات محفوظة لشهر {m} لسه.',
+  offers: 'عروض وأخبار عايز تروّج لها',
+  offersHint: 'مثلاً: أسبوع كشف مجاني، جهاز ليزر جديد',
+  advice: 'أسئلة شائعة وموضوعات محيّرة',
+  adviceHint: 'مثلاً: إمتى أزور دكتور الأسنان، كل قد إيه أقيس الضغط',
+  save: 'احفظ موضوعات الشهر',
+  saving: 'جاري الحفظ...',
+  free: 'مجاني. مفيش صور ولا كابشنز بتتعمل هنا.',
+  savedFor: 'اتحفظ لشهر {m}.',
+  planLink: 'خطط بوستاتك',
+  ideasTitle: 'أفكار البوستات اللي جهزناها لشهر {m}',
+  ideasDone: 'دي الأفكار اللي الكابشنز والصور مبنية عليها.',
+  ideasNone: 'الأفكار هتظهر هنا لما تخطط بوستاتك. بنعملها من موضوعاتك.',
+  planBtn: 'خطط بوستات جديدة',
+  loadFailed: 'مقدرناش نحمّل الموضوعات.',
+  saveFailed: 'مقدرناش نحفظ الموضوعات. جرّب تاني.',
+  retry: 'جرّب تاني',
+}
+
+export const topicsStrings: Record<Lang, typeof en> = { en, ar }

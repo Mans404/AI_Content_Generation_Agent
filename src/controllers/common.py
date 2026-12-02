@@ -39,6 +39,6 @@ def build_doctor_context(
             else []
         ),
         strengths=doctor.strengths,
-        posts_per_week=doctor.posts_per_week,
+        designs_per_month=doctor.designs_per_month,
         upcoming_occasions=future_egypt_occasions(),
     )

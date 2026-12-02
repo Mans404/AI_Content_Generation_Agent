@@ -9,7 +9,7 @@ Medical procedures and services: {types_of_medical_procedures}
 Current offers: {doctor_offers}
 Topics patients find confusing: {advice_and_matters_that_most_people_find_confusing}
 Differentiating strengths: {strengths}
-Requested posts per week: {posts_per_week}
+Number of ideas to return (one for each design this month): {designs_per_month}
 Future occasions in Egypt:
 {upcoming_occasions}
 </doctor_profile>

@@ -36,6 +36,8 @@ import os
 from typing import Protocol
 from uuid import UUID
 
+from datetime import datetime, timezone
+
 from src.services import telegram_reviews as tr
 from src.services.storage import DESIGN_IMAGES_BUCKET, supabase_storage
 from src.services.telegram_bot import (
@@ -53,12 +55,28 @@ TEXT_LIMIT = 4000  # UTF-16 code units per text message (Telegram allows 4096)
 
 class ReviewSender(Protocol):
     async def send_photo_for_review(
-        self, chat_id: str, image_url: str, review_id: UUID
+        self, chat_id: str, image_url: str, review_id: UUID,
+        scheduled_label: str | None = None,
     ) -> str:
         """Send the review photo with buttons; return its message id."""
 
     async def send_text(self, chat_id: str, text: str) -> str:
         """Send one plain text message; return its message id."""
+
+def _schedule_label(when: datetime | None) -> str | None:
+    # review-now: the scheduled time shown to the reviewer, Cairo time
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+
+        local = when.astimezone(ZoneInfo("Africa/Cairo"))
+        return local.strftime("%Y-%m-%d %H:%M") + " (القاهرة)"
+    except Exception:  # tzdata missing (Windows): fall back to UTC
+        return when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M") + " (UTC)"
+
 
 def _utf16_len(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
@@ -108,7 +126,8 @@ async def _send_one(
         # is still possible; the bound transitions protect the row)
     image_url = supabase_storage.public_url(DESIGN_IMAGES_BUCKET, claim.image_path)
     try:
-        photo_message_id = await sender.send_photo_for_review(chat_id, image_url, rid)
+        photo_message_id = await sender.send_photo_for_review(
+            chat_id, image_url, rid, _schedule_label(claim.scheduled_for))
     except TelegramUnreachable:
         if attempt < MAX_SEND_ATTEMPTS:
             await tr.requeue_sending(rid, attempt)

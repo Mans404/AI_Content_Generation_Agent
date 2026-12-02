@@ -52,6 +52,7 @@ class ClaimedReview(NamedTuple):
     owner_id: UUID
     image_path: str
     caption: str
+    scheduled_for: datetime | None = None  # review-now:
 
 
 def _dup_schedule(exc: IntegrityError) -> bool:
@@ -78,7 +79,7 @@ async def create_review(owner_id: UUID, schedule_id: UUID, generation_id: UUID) 
             raise
 
 
-async def claim_due_reviews(owner_id: UUID, limit: int = 10) -> list[ClaimedReview]:
+async def claim_due_reviews(owner_id: UUID, limit: int = 3) -> list[ClaimedReview]:
     """Claim one owner's due pending reviews; the sweep is owner-scoped too."""
     now = datetime.now(timezone.utc)
     async with async_session_factory() as session:
@@ -89,21 +90,19 @@ async def claim_due_reviews(owner_id: UUID, limit: int = 10) -> list[ClaimedRevi
             .values(status=NEEDS_ATTENTION,
                     last_error="stuck in sending; may already be on Telegram"))
         rows = (await session.execute(
-            select(R, G.file_path.label("image_path"), F.caption.label("caption"))
+            select(R, G.file_path, F.caption, F.scheduled_for)
             .join(F, F.id == R.schedule_id)
             .join(G, G.id == R.generation_id)
-            .where(R.status == PENDING, R.owner_id == owner_id,
-                   F.scheduled_for <= now)
+            .where(R.status == PENDING, R.owner_id == owner_id)
             .order_by(F.scheduled_for).limit(limit)
             .with_for_update(of=R, skip_locked=True))).all()
         claims = []
-        for row in rows:
-            review = row[0]
+        for review, image_path, caption, scheduled_for in rows:
             review.status, review.claimed_at = SENDING, now
             review.attempts += 1
             claims.append(
                 ClaimedReview(review.id, review.attempts, review.owner_id,
-                              row.image_path, row.caption))
+                              image_path, caption, scheduled_for))
         await session.commit()
         return claims
 
@@ -168,6 +167,31 @@ async def mark_rejected(review_id: UUID, owner_id: UUID, telegram_message_id: st
         review_id, AWAITING, REJECTED,
         R.owner_id == owner_id, R.telegram_message_id == telegram_message_id,
         responded_at=datetime.now(timezone.utc))
+
+
+async def mark_publish_now(review_id: UUID, owner_id: UUID, telegram_message_id: str) -> bool:
+    # review-now: awaiting_approval -> approved AND the schedule time moves to
+    # now (only if it was still in the future), in one transaction, so the
+    # unchanged publisher loop posts it on its next tick.
+    now = datetime.now(timezone.utc)
+    async with async_session_factory() as session:
+        schedule_id = await session.scalar(
+            update(R)
+            .where(R.id == review_id, R.status == AWAITING,
+                   R.owner_id == owner_id,
+                   R.telegram_message_id == telegram_message_id)
+            .values(status=APPROVED, responded_at=now)
+            .returning(R.schedule_id))
+        if schedule_id is None:
+            await session.rollback()
+            return False
+        await session.execute(
+            update(F)
+            .where(F.id == schedule_id, F.owner_id == owner_id,
+                   F.scheduled_for > now)
+            .values(scheduled_for=now))
+        await session.commit()
+        return True
 
 
 async def requeue_rejected(review_id: UUID, generation_id: UUID) -> bool:
@@ -240,7 +264,8 @@ async def claim_approved_reviews(owner_id: UUID, limit: int = 10) -> list[Approv
             .join(F, F.id == R.schedule_id)
             .join(G, G.id == R.generation_id)
             .join(D, D.id == G.company_id)
-            .where(R.status == APPROVED, R.owner_id == owner_id)
+            .where(R.status == APPROVED, R.owner_id == owner_id,
+                   F.scheduled_for <= now)  # review-now: wait for the scheduled time
             .order_by(F.scheduled_for).limit(limit)
             .with_for_update(of=R, skip_locked=True))).all()
         claims = []

@@ -13,6 +13,7 @@ contain the full URL with the token. Callers must log these errors
 without exc_info.
 """
 
+import asyncio
 import logging
 import os
 
@@ -33,6 +34,29 @@ class TelegramUncertain(Exception):
     auto-retry: a duplicate message is possible."""
 
 
+class _RateLimited(Exception):
+    """Telegram answered 429: it did not process the request, so repeating it
+    is safe. Internal: _request turns it into a retry or TelegramUnreachable."""
+
+    def __init__(self, wait: float):
+        super().__init__("rate limited")
+        self.wait = wait
+
+
+RATE_LIMIT_RETRIES = 2
+RATE_LIMIT_MAX_WAIT = 30.0
+
+
+def _retry_after(response) -> float:
+    """Seconds Telegram asks us to wait, from parameters.retry_after; 1 when
+    missing or unreadable. Capped by the caller."""
+    try:
+        value = float(response.json()["parameters"]["retry_after"])
+    except Exception:
+        return 1.0
+    return value if value > 0 else 1.0
+
+
 REVIEW_PHOTO_CAPTION = "منشور مجدول بانتظار المراجعة. النص الكامل في الرسائل التالية."
 
 
@@ -48,6 +72,19 @@ class TelegramBot:
             logging.getLogger(name).setLevel(logging.WARNING)
 
     async def _request(self, method: str, payload: dict, timeout: float = 30.0):
+        """Send one call; on HTTP 429 wait retry_after (capped) and repeat, at
+        most RATE_LIMIT_RETRIES times, then raise TelegramUnreachable (never
+        processed, safe for the caller to retry later)."""
+        for attempt in range(RATE_LIMIT_RETRIES + 1):
+            try:
+                return await self._request_once(method, payload, timeout)
+            except _RateLimited as limited:
+                if attempt == RATE_LIMIT_RETRIES:
+                    raise TelegramUnreachable(
+                        f"{method}: rate limited by telegram") from None
+                await asyncio.sleep(min(limited.wait, RATE_LIMIT_MAX_WAIT))
+
+    async def _request_once(self, method: str, payload: dict, timeout: float = 30.0):
         """POST one Bot API call and return the raw result.
 
         Errors are classified (unreachable / rejected / uncertain) and
@@ -63,6 +100,8 @@ class TelegramBot:
         except httpx.HTTPError as exc:
             raise TelegramUncertain(
                 f"{method}: transport error ({type(exc).__name__})") from None
+        if response.status_code == 429:
+            raise _RateLimited(_retry_after(response))
         if response.status_code >= 500:
             raise TelegramUncertain(f"{method}: telegram HTTP {response.status_code}")
         if response.status_code >= 400:
@@ -87,7 +126,8 @@ class TelegramBot:
         return result
 
     async def send_photo_for_review(
-        self, chat_id: str, image_url: str, review_id
+        self, chat_id: str, image_url: str, review_id,
+        scheduled_label: str | None = None,
     ) -> str:
         """Send the image with a short fixed caption and approve/reject
         buttons; return the Telegram message id. The full post text goes
@@ -95,12 +135,14 @@ class TelegramBot:
         payload = {
             "chat_id": chat_id,
             "photo": image_url,
-            "caption": f"{REVIEW_PHOTO_CAPTION} (مراجعة {str(review_id)[:8]})",
+            "caption": f"{REVIEW_PHOTO_CAPTION} (مراجعة {str(review_id)[:8]})"
+            + (f"\nميعاد النشر: {scheduled_label}" if scheduled_label else ""),
             "reply_markup": {
-                "inline_keyboard": [[
-                    {"text": "موافقة", "callback_data": f"approve:{review_id}"},
-                    {"text": "رفض", "callback_data": f"reject:{review_id}"},
-                ]]
+                "inline_keyboard": [
+                    [{"text": "موافقة (نشر في الميعاد)", "callback_data": f"approve:{review_id}"}],
+                    [{"text": "نشر الآن", "callback_data": f"now:{review_id}"}],
+                    [{"text": "رفض", "callback_data": f"reject:{review_id}"}],
+                ]
             },
         }
         result = await self._post("sendPhoto", payload)

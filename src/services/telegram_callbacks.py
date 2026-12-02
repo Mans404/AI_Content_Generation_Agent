@@ -85,7 +85,7 @@ async def handle_review_callback(
         review_id = UUID(raw_id)
     except ValueError:
         return CallbackOutcome("زر غير معروف.", False)
-    if action not in ("approve", "reject"):
+    if action not in ("approve", "reject", "now"):
         return CallbackOutcome("زر غير معروف.", False)
     row = await _read_review(review_id, owner_id)
     # defer while the sender may still be delivering the full text
@@ -101,9 +101,15 @@ async def handle_review_callback(
         return CallbackOutcome("لسه المحتوى بيتجهز، دوس تاني بعد ثواني.", False)
     if action == "approve":
         done = await tr.mark_approved(review_id, owner_id, str(message_id))
+    elif action == "now":
+        done = await tr.mark_publish_now(review_id, owner_id, str(message_id))
     else:
         done = await tr.mark_rejected(review_id, owner_id, str(message_id))
     if done:
-        return CallbackOutcome(
-            "تمت الموافقة." if action == "approve" else "تم الرفض.", True)
+        answers = {
+            "approve": "تمت الموافقة. هتتنشر في ميعادها المجدول.",
+            "now": "تمام، هتتنشر دلوقتي (خلال نص دقيقة تقريبًا).",
+            "reject": "تم الرفض.",
+        }
+        return CallbackOutcome(answers[action], True)
     return CallbackOutcome(f"اتعاملت قبل كده. الحالة: {row.status}.", False)

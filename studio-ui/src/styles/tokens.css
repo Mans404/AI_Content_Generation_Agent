@@ -1,0 +1,44 @@
+/* Design tokens, style "Editorial Warm". Change colours and sizes here only. */
+:root {
+  --bg: #FAF6EF;
+  --side: #F3EDE2;
+  --card: #FFFFFF;
+  --line: #E7DFD0;
+  --line-strong: #D6CBB6;
+  --ink: #1F2A3A;
+  --muted: #6B6A66;
+
+  --navy: #1E3A5F;
+  --navy-ink: #FFFFFF;
+  --coral: #E8704F;
+  --coral-text: #C4532F;
+  --sage: #7FA58B;
+
+  --ok: #3F6B45;
+  --ok-bg: #E4EEDF;
+  --warn: #8A5A12;
+  --warn-bg: #F6E7C8;
+  --danger: #A33A2A;
+  --danger-bg: #F6DDD7;
+  --info: #1E3A5F;
+  --info-bg: #E3EAF3;
+
+  --font-body: 'Inter', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-head: 'Source Serif 4', 'Noto Sans Arabic', Georgia, 'Times New Roman', serif;
+
+  --radius: 6px;
+  --radius-lg: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --sidebar-w: 248px;
+  --focus: 0 0 0 3px rgba(232, 112, 79, 0.35);
+}
+
+html[lang='ar'] {
+  --font-head: 'Noto Sans Arabic', 'Source Serif 4', system-ui, sans-serif;
+}

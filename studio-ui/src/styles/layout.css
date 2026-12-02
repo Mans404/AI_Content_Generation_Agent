@@ -1,0 +1,48 @@
+.app { display: flex; min-height: 100vh; }
+.sidebar { width: var(--sidebar-w); flex: none; background: var(--side); border-inline-end: 1px solid var(--line); padding: var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-head); font-size: 22px; font-weight: 600; color: var(--ink); }
+.brand-mark { width: 24px; height: 24px; border-radius: 50%; background: var(--coral); display: inline-block; position: relative; flex: none; }
+.brand-mark::before, .brand-mark::after { content: ''; position: absolute; background: #fff; border-radius: 1px; inset-inline-start: 50%; top: 50%; transform: translate(-50%, -50%); }
+.brand-mark::before { width: 3px; height: 14px; } .brand-mark::after { width: 14px; height: 3px; }
+html[dir='rtl'] .brand-mark::before, html[dir='rtl'] .brand-mark::after { transform: translate(50%, -50%); }
+.brand small { font-family: var(--font-body); font-size: 11px; font-weight: 400; color: var(--muted); margin-inline-start: 2px; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav a { display: block; padding: 10px 14px; border-radius: var(--radius); color: var(--muted); font-weight: 500; text-decoration: none; }
+.nav a:hover { background: rgba(30, 58, 95, .07); color: var(--ink); }
+.nav a.active { background: var(--navy); color: var(--navy-ink); }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.side-foot .btn { justify-content: flex-start; }
+.main { flex: 1; min-width: 0; padding: var(--space-6) var(--space-7); }
+.page { max-width: 1040px; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-5); }
+.page-head { display: flex; flex-direction: column; gap: 6px; }
+.page-head p { color: var(--muted); max-width: 62ch; }
+.placeholder { border: 1.5px dashed var(--line-strong); border-radius: var(--radius-lg); padding: var(--space-7) var(--space-5); text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: var(--space-2); align-items: center; background: rgba(255,255,255,.5); }
+.placeholder h3 { color: var(--ink); }
+.conn { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+
+.login { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
+.login-hero { background: var(--navy); color: #fff; padding: var(--space-7); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-6); }
+.login-hero .brand { color: #fff; } .login-hero .brand small { color: rgba(255,255,255,.7); }
+.login-hero h1 { color: #fff; font-size: 42px; max-width: 14ch; }
+.login-hero p { color: rgba(255,255,255,.82); max-width: 42ch; margin-top: var(--space-3); }
+.login-hero .accent { color: var(--coral); }
+.login-form { display: flex; align-items: center; justify-content: center; padding: var(--space-6); position: relative; }
+.login-form form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: var(--space-4); }
+.login-lang { position: absolute; top: var(--space-4); inset-inline-end: var(--space-4); }
+
+@media (max-width: 860px) {
+  .app { flex-direction: column; }
+  .sidebar { width: auto; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--space-3) var(--space-4); border-inline-end: 0; border-bottom: 1px solid var(--line); gap: var(--space-3); }
+  .nav { flex-direction: row; flex-wrap: wrap; order: 3; width: 100%; }
+  .side-foot { margin-top: 0; margin-inline-start: auto; flex-direction: row; }
+  .main { padding: var(--space-5) var(--space-4); }
+  .login { grid-template-columns: 1fr; } .login-hero { padding: var(--space-5); } .login-hero h1 { font-size: 30px; }
+}
+
+@media (max-width: 560px) {
+  .login-hero { gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-5); }
+  .login-hero h1 { font-size: 24px; max-width: none; }
+  .login-hero p { font-size: 14px; margin-top: var(--space-2); }
+  .login-form { padding: var(--space-5) var(--space-4); align-items: flex-start; }
+  .nav a { padding: 9px 12px; }
+}

@@ -13,11 +13,12 @@ class DoctorDataResponse(BaseModel):
     doctor_specialization: str
     yourPicture_filename: str
     yourPicture_size: int
+    logo_url: str | None = None
     language: DoctorLanguage
     audiences: list[str]
     types_of_medical_procedures: list[str]
     strengths: list[str]
-    posts_per_week: int
+    designs_per_month: int
 
 
 class MonthlyIdeasRequest(BaseModel):
@@ -34,6 +35,7 @@ class MonthlyIdeasResponse(MonthlyIdeasRequest):
 
 class StartPlanningResponse(MonthlyIdeasResponse):
     agent_output: AgentOutput
+    novelty_note: str | None = None
 
 
 class DesignPromptsResponse(BaseModel):

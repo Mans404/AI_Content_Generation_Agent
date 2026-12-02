@@ -36,13 +36,15 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from src.agents.design_image_agent import GeneratedImage
+from src.services.logo_stamp import load_logo, stamp_image
+from src.services import autopilot_state as st
 from src.services import telegram_reviews as tr
 from src.services.storage import DESIGN_IMAGES_BUCKET, supabase_storage
 
 logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 30
-MAX_REGENERATIONS = 3
+MAX_REGENERATIONS = 1
 CONTENT_TYPES = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 _PATH = re.compile(r"(?:-r(\d+)-[0-9a-f]{32})?\.(?:jpeg|png|webp)")
 
@@ -86,9 +88,27 @@ async def _regenerate_one(
         await tr.mark_regeneration_failed(
             rid, attempt, "regeneration limit reached or image path unknown")
         return
+    
+    reserved = await st.reserve_regen(owner_id, claim.generation_id)
+    if reserved != "ok":
+        logger.warning("Review %s regeneration refused: %s", rid, reserved)
+        reason = ("monthly regeneration limit reached"
+                  if reserved == "budget"
+                  else "regeneration limit reached or image path unknown")
+        await tr.mark_regeneration_failed(rid, attempt, reason)
+        return
+    
     new_path = ""
+    
     try:
-        generated = await generator.generate(claim.prompt)
+        #############
+        try:
+            generated = await generator.generate(claim.prompt)
+        except Exception:
+            await st.refund_regen(owner_id, claim.generation_id)
+            raise
+        #############
+        generated = stamp_image(generated, await load_logo(owner_id))
         extension = generated.extension
         if extension not in CONTENT_TYPES or not generated.data:
             raise ValueError("unusable generated image")

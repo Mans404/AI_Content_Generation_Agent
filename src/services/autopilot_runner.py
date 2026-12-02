@@ -164,8 +164,36 @@ async def _text_steps(run_id: UUID, steps: Steps) -> bool:
         await st.advance_stage(run_id, stage, nxt)
     return True
 
+async def _reconcile_images(run, posts) -> None:
+    """A previous attempt was cut off during the image step. No new
+    generation: read what was saved for this batch and settle every post
+    from it (saved = done and spent, anything else = failed)."""
+    from sqlalchemy import select as _select
+
+    from src.models.companies import DesignImageGenerationModel
+
+    async with async_session_factory() as session:
+        rows = (await session.execute(
+            _select(DesignImageGenerationModel).where(
+                DesignImageGenerationModel.ideas_id == run.ideas_id))).scalars().all()
+    saved = {g.prompt_index: g.id for g in rows}
+    for p in posts:
+        if p.image_state != "generating":
+            continue
+        if p.position in saved:
+            await st.record_image_generated(run.id, p.position, saved[p.position])
+        else:
+            await st.mark_image_failed(
+                run.id, p.position, "interrupted before the image was saved")
+
+
 async def _image_step(run_id: UUID, steps: Steps) -> bool:
     run, posts = await _load(run_id)
+    if run.stage == "captions" and any(p.image_state == "generating" for p in posts):
+        # cut off during the image step: settle from saved images, never regenerate
+        await _reconcile_images(run, posts)
+        await st.advance_stage(run_id, "captions", "images")
+        return True
     if run.stage != "captions":
         return True
     if not await _same_batch(run):

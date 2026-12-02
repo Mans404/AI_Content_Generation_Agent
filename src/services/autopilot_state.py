@@ -136,7 +136,7 @@ async def preview_run(owner_id: UUID, raw_times, now: datetime | None = None) ->
         if doctor is None:
             result["errors"] = [[None, "create a company profile first"]]
             return result
-        ideas = doctor.posts_per_week * 4
+        ideas = doctor.designs_per_month
         month = month_key(now)
         used, reserved = await _balance(session, owner_id, month)
     result.update(planned_posts=len(times), planned_images=len(times),
@@ -183,9 +183,9 @@ async def create_run(owner_id: UUID, idempotency_key: str, raw_times,
                 select(Run).where(Run.owner_id == owner_id, Run.status.in_(ACTIVE)))
             if active is not None:
                 raise AutopilotError("active_run", "another run is still active", active.id)
-            if len(times) > doctor.posts_per_week * 4:
+            if len(times) > doctor.designs_per_month:
                 raise AutopilotError("too_many_posts",
-                                     f"profile produces only {doctor.posts_per_week * 4} ideas")
+                                     f"profile produces only {doctor.designs_per_month} ideas")
             used, reserved = await _balance(session, owner_id, month)
             available = MONTHLY_IMAGE_CAP - used - reserved
             if len(times) > available:
@@ -405,5 +405,20 @@ async def cancel_idle_run(run_id: UUID) -> bool:
         run.status, run.last_error = "cancelled", "cancelled by the user"
         run.updated_at = datetime.now(timezone.utc)
         await _release_rest(session, run)
+        await session.commit()
+        return True
+
+
+async def resume_run(run_id: UUID) -> bool:
+    """needs_attention -> queued, so the worker picks the run up again.
+    The reservation is kept. Nothing is paid here: the runner decides what
+    is left to do and never regenerates an image that may be paid."""
+    async with async_session_factory() as session:
+        run = await session.scalar(select(Run).where(Run.id == run_id).with_for_update())
+        if run is None or run.status != "needs_attention":
+            return False
+        run.status = "queued"
+        run.last_error = None
+        run.updated_at = datetime.now(timezone.utc)
         await session.commit()
         return True

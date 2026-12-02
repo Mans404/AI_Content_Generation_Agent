@@ -16,7 +16,7 @@ class DoctorContext(BaseModel):
     doctor_offers: list[str]
     advice_and_matters_that_most_people_find_confusing: list[str]
     strengths: list[str]
-    posts_per_week: int = Field(..., ge=1, le=21)
+    designs_per_month: int = Field(..., ge=1, le=10)
     upcoming_occasions: list[str] = Field(default_factory=list)
 
 
@@ -26,10 +26,10 @@ class AgentOutput(BaseModel):
 
     @model_validator(mode="after")
     def validate_post_counts(self, info: ValidationInfo) -> "AgentOutput":
-        posts_per_week = info.context.get("posts_per_week") if info.context else None
+        designs_per_month = info.context.get("designs_per_month") if info.context else None
 
-        if posts_per_week is not None:
-            expected_count = posts_per_week * 4
+        if designs_per_month is not None:
+            expected_count = designs_per_month
 
             
             self.ideas = self.ideas[:expected_count]
@@ -38,7 +38,7 @@ class AgentOutput(BaseModel):
             if len(self.ideas) < expected_count or len(self.post_types) < expected_count:
                 raise ValueError(
                     "ideas and post_types must each contain "
-                    f"{expected_count} items for {posts_per_week} posts per week"
+                    f"{expected_count} items for {designs_per_month} designs per month"
                 )
 
         if len(self.ideas) != len(self.post_types):

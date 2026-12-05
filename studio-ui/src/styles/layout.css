@@ -1,48 +1,71 @@
+/* App shell */
 .app { display: flex; min-height: 100vh; }
 .sidebar { width: var(--sidebar-w); flex: none; background: var(--side); border-inline-end: 1px solid var(--line); padding: var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); position: sticky; top: 0; height: 100vh; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-head); font-size: 22px; font-weight: 600; color: var(--ink); }
-.brand-mark { width: 24px; height: 24px; border-radius: 50%; background: var(--coral); display: inline-block; position: relative; flex: none; }
-.brand-mark::before, .brand-mark::after { content: ''; position: absolute; background: #fff; border-radius: 1px; inset-inline-start: 50%; top: 50%; transform: translate(-50%, -50%); }
-.brand-mark::before { width: 3px; height: 14px; } .brand-mark::after { width: 14px; height: 3px; }
+
+/* Brand / logo slot. Put your logo as <img class="brand-logo"> inside .brand,
+   or keep the .brand-mark placeholder. */
+.brand { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; text-align: center; font-family: var(--font-head); font-size: 24px; font-weight: 800; color: var(--navy); min-height: 128px; padding: var(--space-4); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.brand .brand-logo, .brand > img { display: block; width: 100%; max-width: 180px; max-height: 88px; object-fit: contain; }
+.brand-mark { width: 52px; height: 52px; border-radius: 50%; background: var(--coral); display: inline-block; position: relative; flex: none; }
+.brand-mark::before, .brand-mark::after { content: ''; position: absolute; background: #fff; border-radius: 2px; inset-inline-start: 50%; top: 50%; transform: translate(-50%, -50%); }
+.brand-mark::before { width: 8%; height: 54%; } .brand-mark::after { width: 54%; height: 8%; }
 html[dir='rtl'] .brand-mark::before, html[dir='rtl'] .brand-mark::after { transform: translate(50%, -50%); }
-.brand small { font-family: var(--font-body); font-size: 11px; font-weight: 400; color: var(--muted); margin-inline-start: 2px; }
-.nav { display: flex; flex-direction: column; gap: 2px; }
-.nav a { display: block; padding: 10px 14px; border-radius: var(--radius); color: var(--muted); font-weight: 500; text-decoration: none; }
-.nav a:hover { background: rgba(30, 58, 95, .07); color: var(--ink); }
+.brand small { display: block; font-family: var(--font-body); font-size: 12px; font-weight: 500; color: var(--muted); margin-inline-start: 0; }
+
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav a { display: block; padding: 11px 14px; border-radius: var(--radius); color: var(--muted); font-weight: 500; text-decoration: none; transition: background .15s, color .15s; }
+.nav a:hover { background: var(--sage); color: var(--navy); }
 .nav a.active { background: var(--navy); color: var(--navy-ink); }
-.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .side-foot .btn { justify-content: flex-start; }
 .main { flex: 1; min-width: 0; padding: var(--space-6) var(--space-7); }
 .page { max-width: 1040px; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-5); }
 .page-head { display: flex; flex-direction: column; gap: 6px; }
 .page-head p { color: var(--muted); max-width: 62ch; }
-.placeholder { border: 1.5px dashed var(--line-strong); border-radius: var(--radius-lg); padding: var(--space-7) var(--space-5); text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: var(--space-2); align-items: center; background: rgba(255,255,255,.5); }
+.placeholder { border: 1.5px dashed var(--line-strong); border-radius: var(--radius-lg); padding: var(--space-7) var(--space-5); text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: var(--space-2); align-items: center; background: rgba(255,255,255,.6); }
 .placeholder h3 { color: var(--ink); }
 .conn { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 
+/* Login: big logo panel on the left, form on the right */
 .login { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
-.login-hero { background: var(--navy); color: #fff; padding: var(--space-7); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-6); }
-.login-hero .brand { color: #fff; } .login-hero .brand small { color: rgba(255,255,255,.7); }
-.login-hero h1 { color: #fff; font-size: 42px; max-width: 14ch; }
-.login-hero p { color: rgba(255,255,255,.82); max-width: 42ch; margin-top: var(--space-3); }
-.login-hero .accent { color: var(--coral); }
-.login-form { display: flex; align-items: center; justify-content: center; padding: var(--space-6); position: relative; }
-.login-form form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: var(--space-4); }
+.login-hero { background: var(--navy); color: #fff; padding: var(--space-7); display: flex; flex-direction: column; justify-content: center; gap: var(--space-6); }
+.login-hero .brand { width: 100%; max-width: 440px; min-height: 240px; padding: var(--space-6); background: #fff; border: 0; border-radius: 20px; font-size: 38px; color: var(--navy); box-shadow: 0 18px 40px rgba(0, 0, 0, .22); }
+.login-hero .brand .brand-logo, .login-hero .brand > img { max-width: 320px; max-height: 160px; }
+.login-hero .brand .brand-mark { width: 88px; height: 88px; }
+.login-hero .brand small { color: var(--muted); font-size: 14px; }
+.login-hero h1 { color: #fff; font-size: 38px; max-width: 18ch; }
+.login-hero p { color: rgba(255,255,255,.82); max-width: 44ch; margin-top: var(--space-3); font-size: 16px; }
+.login-hero .accent { color: var(--amber); }
+.login-form { display: flex; align-items: center; justify-content: center; padding: var(--space-6); position: relative; background: var(--bg); }
+.login-form form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: var(--space-4); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-6); box-shadow: var(--shadow); }
+.login-form form .btn.primary { margin-top: var(--space-2); min-height: 48px; }
 .login-lang { position: absolute; top: var(--space-4); inset-inline-end: var(--space-4); }
 
 @media (max-width: 860px) {
   .app { flex-direction: column; }
   .sidebar { width: auto; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--space-3) var(--space-4); border-inline-end: 0; border-bottom: 1px solid var(--line); gap: var(--space-3); }
+  .sidebar .brand { min-height: 64px; flex-direction: row; padding: var(--space-2) var(--space-4); }
+  .sidebar .brand .brand-logo, .sidebar .brand > img { max-height: 44px; max-width: 120px; }
+  .sidebar .brand-mark { width: 36px; height: 36px; }
   .nav { flex-direction: row; flex-wrap: wrap; order: 3; width: 100%; }
-  .side-foot { margin-top: 0; margin-inline-start: auto; flex-direction: row; }
+  .side-foot { margin-top: 0; margin-inline-start: auto; flex-direction: row; padding-top: 0; border-top: 0; }
   .main { padding: var(--space-5) var(--space-4); }
-  .login { grid-template-columns: 1fr; } .login-hero { padding: var(--space-5); } .login-hero h1 { font-size: 30px; }
+  .login { grid-template-columns: 1fr; }
+  .login-hero { padding: var(--space-5); align-items: center; text-align: center; gap: var(--space-4); }
+  .login-hero .brand { min-height: 170px; max-width: 360px; }
+  .login-hero h1 { font-size: 28px; max-width: none; }
+  .login-hero p { margin-inline: auto; }
 }
 
 @media (max-width: 560px) {
-  .login-hero { gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-5); }
-  .login-hero h1 { font-size: 24px; max-width: none; }
+  .login-hero { padding: var(--space-5) var(--space-4); }
+  .login-hero .brand { min-height: 140px; padding: var(--space-4); }
+  .login-hero .brand .brand-mark { width: 64px; height: 64px; }
+  .login-hero .brand .brand-logo, .login-hero .brand > img { max-height: 96px; }
+  .login-hero h1 { font-size: 24px; }
   .login-hero p { font-size: 14px; margin-top: var(--space-2); }
-  .login-form { padding: var(--space-5) var(--space-4); align-items: flex-start; }
+  .login-form { padding: var(--space-4); align-items: flex-start; }
+  .login-form form { padding: var(--space-5) var(--space-4); }
   .nav a { padding: 9px 12px; }
 }
+

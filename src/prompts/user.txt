@@ -12,7 +12,7 @@ Differentiating strengths: {strengths}
 Number of ideas to return (one for each design this month): {designs_per_month}
 Future occasions in Egypt:
 {upcoming_occasions}
-</doctor_profile>
+{permanent_details}{monthly_update}</doctor_profile>
 
 Planning requirements:
 1. Balance the plan across relevant educational, trust-building, engagement, and
@@ -29,6 +29,9 @@ Planning requirements:
    doctor, patients, or clinic scenes.
 6. Use the future Egyptian occasions when they are relevant to the doctor's specialty
    and audience. Do not use occasions that have already passed.
+7. The doctor reviews every post before it is published. Never state a diagnosis,
+   never name or describe an identifiable patient, and keep every claim inside
+   general medical guidance. Never use a topic the doctor listed as off-limits.
 
 Return the result through the application's structured response fields:
 - `ideas`: the post ideas, in publishing order

@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (signedIn) return <Navigate to="/profile" replace />
+  if (signedIn) return <Navigate to="/" replace />
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -23,7 +23,7 @@ export default function LoginPage() {
     setError(null)
     try {
       await login(username, password)
-      navigate('/profile', { replace: true })
+      navigate('/', { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('signInFailed'))
     } finally {

@@ -1,0 +1,40 @@
+/* Import once in main.tsx. Colors fall back if your theme variables differ. */
+:root { --dash-accent: var(--accent, #0f766e); --dash-line: var(--border, #dde5e2); --dash-soft: var(--surface-2, #eef3f1); }
+
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px;
+  padding: 0 24px; min-height: 64px; background: var(--surface, #fff); border-block-end: 1px solid var(--dash-line); }
+.topbar-nav { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+.topbar-nav a { padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; color: inherit; white-space: nowrap; }
+.topbar-nav a:hover { background: var(--dash-soft); }
+.topbar-nav a.on { background: color-mix(in srgb, var(--dash-accent) 14%, transparent); color: var(--dash-accent); }
+.app-main { max-width: 1200px; margin-inline: auto; padding: 32px 24px 64px; }
+
+.dash { display: flex; flex-direction: column; gap: 24px; }
+.dash-banner { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  padding: 20px 24px; border-radius: 16px; background: var(--dash-accent); color: #fff; }
+.dash-banner p { margin: 0; opacity: .92; }
+.dash-banner .btn { background: #fff; color: #0b5f58; border: 0; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+.dash-main, .dash-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+.dash-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.dash-step { display: flex; flex-direction: column; gap: 4px; }
+.dash-step-bar { height: 6px; border-radius: 3px; background: var(--dash-line); }
+.dash-step.done .dash-step-bar { background: var(--dash-accent); }
+.dash-step.current .dash-step-bar { background: #f59e0b; }
+
+.dash-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.dash-thumb { display: block; border-radius: 12px; overflow: hidden; aspect-ratio: 1; background: var(--dash-soft); }
+.dash-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.dash-who { display: flex; align-items: center; gap: 12px; }
+.dash-who img, .dash-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.dash-avatar { display: grid; place-items: center; background: var(--dash-soft); font-weight: 700; }
+.dash-plan { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-decoration: none; color: inherit;
+  padding: 10px 0; border-block-start: 1px solid var(--dash-line); }
+
+@media (max-width: 860px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  .dash-steps { grid-template-columns: 1fr; }
+  .topbar { padding: 0 12px; }
+}

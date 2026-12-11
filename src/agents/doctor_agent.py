@@ -52,6 +52,8 @@ class DoctorAgent:
             strengths=Doctor.strengths,
             designs_per_month=Doctor.designs_per_month,
             upcoming_occasions=Doctor.upcoming_occasions,
+            monthly_update=Doctor.monthly_update,
+            permanent_details=Doctor.permanent_details,
         )
 
         from src.services.idea_novelty import avoid_block

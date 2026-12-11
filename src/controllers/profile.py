@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -21,7 +21,18 @@ from src.models.companies import (
     DoctorSpecialization,
     MonthlyIdeasModel,
 )
-from src.schemas.companies import DoctorDataResponse, MonthlyIdeasResponse
+from src.schemas.companies import (
+    DoctorDataResponse,
+    MonthlyIdeasResponse,
+    PermanentDetailsResponse,
+)
+from src.services.intake import (
+    PERMANENT_DETAIL_FIELDS,
+    clean_city,
+    clean_text,
+    monthly_writes,
+    permanent_writes,
+)
 from src.services.logo_overlay import MAX_LOGO_BYTES, LogoError, validate_logo
 from src.services.storage import (
     DOCTOR_IMAGES_BUCKET,
@@ -31,6 +42,7 @@ from src.services.storage import (
 )
 
 logger = logging.getLogger(__name__)
+
 
 async def _read_and_validate_picture(picture: UploadFile) -> bytes:
     # 1. Filename
@@ -165,6 +177,7 @@ async def create_or_update_company(
     strengths: list[str],
     designs_per_month: int,
     logo: UploadFile | None = None,
+    city: str | None = None,
 ) -> tuple[DoctorDataResponse, bool]:
     # Validate the upload first: it needs no DB access, so bad files fail fast.
     image_data: bytes | None = None
@@ -222,6 +235,9 @@ async def create_or_update_company(
 
             doctor.doctor_specialization = doctor_specialization
             doctor.name = doctor_name
+            if city is not None:
+                # An absent city keeps the stored one; an empty city clears it.
+                doctor.city = clean_city(city)
             doctor.language = language
             doctor.audiences = audiences
             doctor.types_of_medical_procedures = types_of_medical_procedures
@@ -321,6 +337,7 @@ async def create_or_update_company(
     return (
         DoctorDataResponse(
             doctor_name=saved_doctor.name,
+            city=saved_doctor.city,
             doctor_specialization=saved_doctor.doctor_specialization,
             yourPicture_filename=filename_from_path(saved_picture_path),
             yourPicture_size=picture_size,
@@ -337,12 +354,50 @@ async def create_or_update_company(
 
 async def create_or_update_monthly_ideas(
     owner_id: UUID,
-    doctor_offers: list[str],
-    advice_and_matters_that_most_people_find_confusing: list[str],
+    doctor_offers: list[str] | None = None,
+    advice_and_matters_that_most_people_find_confusing: list[str] | None = None,
+    whats_new: str | None = None,
+    offers_valid_until: date | None = None,
+    key_message: str | None = None,
+    changes_from_last_month: str | None = None,
+    occasions: list[str] | None = None,
+    repeated_cases: str | None = None,
+    standout_case: str | None = None,
+    focus_service: str | None = None,
+    new_offers: str | None = None,
+    seasonal_angle: str | None = None,
+    social_questions: str | None = None,
+    guidance_changes: str | None = None,
+    last_month_feedback: str | None = None,
+    story_to_tell: str | None = None,
+    provided: set[str] | None = None,
 ) -> MonthlyIdeasResponse:
+    writes = monthly_writes(
+        provided,
+        {
+            "doctor_offers": list(doctor_offers or []),
+            "advice_and_matters_that_most_people_find_confusing": list(
+                advice_and_matters_that_most_people_find_confusing or []
+            ),
+            "whats_new": whats_new,
+            "offers_valid_until": offers_valid_until,
+            "key_message": key_message,
+            "changes_from_last_month": changes_from_last_month,
+            "occasions": occasions,
+            "repeated_cases": clean_text(repeated_cases),
+            "standout_case": clean_text(standout_case),
+            "focus_service": clean_text(focus_service),
+            "new_offers": clean_text(new_offers),
+            "seasonal_angle": clean_text(seasonal_angle),
+            "social_questions": clean_text(social_questions),
+            "guidance_changes": clean_text(guidance_changes),
+            "last_month_feedback": clean_text(last_month_feedback),
+            "story_to_tell": clean_text(story_to_tell),
+        },
+    )
     if (
-        len(doctor_offers) > MAX_MONTHLY_IDEAS
-        or len(advice_and_matters_that_most_people_find_confusing)
+        len(writes.get("doctor_offers") or []) > MAX_MONTHLY_IDEAS
+        or len(writes.get("advice_and_matters_that_most_people_find_confusing") or [])
         > MAX_MONTHLY_IDEAS
     ):
         raise HTTPException(
@@ -388,16 +443,72 @@ async def create_or_update_monthly_ideas(
             )
             session.add(monthly_ideas)
 
-        monthly_ideas.doctor_offers = doctor_offers
-        monthly_ideas.advice_and_matters_that_most_people_find_confusing = (
-            advice_and_matters_that_most_people_find_confusing
-        )
+        for name, value in writes.items():
+            setattr(monthly_ideas, name, value)
         await session.commit()
 
-    return MonthlyIdeasResponse(
-        month_start=month_start,
-        doctor_offers=doctor_offers,
-        advice_and_matters_that_most_people_find_confusing=(
-            advice_and_matters_that_most_people_find_confusing
-        ),
-    )
+        # Answer with what is stored, not with what was sent: an absent field
+        # keeps its old value and the client needs to see that.
+        return MonthlyIdeasResponse(
+            month_start=month_start,
+            doctor_offers=list(monthly_ideas.doctor_offers or []),
+            advice_and_matters_that_most_people_find_confusing=list(
+                monthly_ideas.advice_and_matters_that_most_people_find_confusing
+                or []
+            ),
+            whats_new=monthly_ideas.whats_new,
+            offers_valid_until=monthly_ideas.offers_valid_until,
+            key_message=monthly_ideas.key_message,
+            changes_from_last_month=monthly_ideas.changes_from_last_month,
+            occasions=monthly_ideas.occasions,
+            repeated_cases=monthly_ideas.repeated_cases,
+            standout_case=monthly_ideas.standout_case,
+            focus_service=monthly_ideas.focus_service,
+            new_offers=monthly_ideas.new_offers,
+            seasonal_angle=monthly_ideas.seasonal_angle,
+            social_questions=monthly_ideas.social_questions,
+            guidance_changes=monthly_ideas.guidance_changes,
+            last_month_feedback=monthly_ideas.last_month_feedback,
+            story_to_tell=monthly_ideas.story_to_tell,
+        )
+
+
+async def create_or_update_permanent_details(
+    owner_id: UUID,
+    provided: set[str] | None,
+    values: dict[str, object],
+) -> PermanentDetailsResponse:
+    """Save the permanent answers, keeping the ones that were not sent.
+
+    A question the doctor did not touch is absent from the request, so it keeps
+    its stored answer; a question they cleared arrives empty and is cleared.
+    Every save stamps permanent_answered_at, which is what the six-month
+    refresh reads.
+    """
+    writes = permanent_writes(provided, values)
+    async with async_session_factory() as session:
+        doctor = await session.scalar(
+            select(DoctorModel)
+            .where(DoctorModel.owner_id == owner_id)
+            .with_for_update()
+        )
+        if doctor is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Create a company profile before answering the questions.",
+            )
+        for name, value in writes.items():
+            if name in ("tone", "on_camera"):
+                setattr(doctor, name, clean_text(value))
+            else:
+                setattr(doctor, name, clean_text(value))
+        doctor.permanent_answered_at = datetime.now(timezone.utc)
+        await session.commit()
+
+        stored = {
+            name: getattr(doctor, name) for name in PERMANENT_DETAIL_FIELDS
+        }
+        return PermanentDetailsResponse(
+            **stored,
+            permanent_answered_at=doctor.permanent_answered_at,
+        )

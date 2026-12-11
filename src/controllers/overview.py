@@ -3,7 +3,6 @@
 Nothing here writes to the database, calls an LLM or touches storage.
 """
 
-from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -14,8 +13,13 @@ from src.models.companies import DoctorModel, IdeasModel, MonthlyIdeasModel
 from src.schemas.overview import (
     GeneratedIdea,
     MonthlyOverviewResponse,
+    OccasionSuggestion,
+    OccasionsResponse,
     ProfileReadResponse,
 )
+from src.services.intake import permanent_due
+from src.services.month_window import month_start_from, next_month_start
+from src.services.occasions import egypt_occasions_in_month
 
 
 async def _get_doctor(session, owner_id: UUID) -> DoctorModel:
@@ -36,6 +40,7 @@ async def get_profile(owner_id: UUID) -> ProfileReadResponse:
     picture = doctor.picture_path or ""
     return ProfileReadResponse(
         doctor_name=doctor.name,
+        city=doctor.city,
         doctor_specialization=getattr(
             doctor.doctor_specialization, "value", doctor.doctor_specialization
         ),
@@ -44,15 +49,64 @@ async def get_profile(owner_id: UUID) -> ProfileReadResponse:
         types_of_medical_procedures=list(doctor.types_of_medical_procedures or []),
         strengths=list(doctor.strengths or []),
         designs_per_month=doctor.designs_per_month,
+        cases_seen=doctor.cases_seen,
+        ideal_patient=doctor.ideal_patient,
+        common_questions=doctor.common_questions,
+        misconceptions=doctor.misconceptions,
+        off_limits=doctor.off_limits,
+        tone=doctor.tone,
+        on_camera=doctor.on_camera,
+        admired_doctors=doctor.admired_doctors,
+        address=doctor.address,
+        opening_hours=doctor.opening_hours,
+        prices=doctor.prices,
+        booking_channels=doctor.booking_channels,
+        credentials=doctor.credentials,
+        permanent_answered_at=doctor.permanent_answered_at,
+        permanent_due=permanent_due(doctor.permanent_answered_at),
         picture_url=picture if picture.startswith("http") else None,
         logo_url=doctor.logo_path or None,
     )
 
 
-async def get_monthly_overview(owner_id: UUID) -> MonthlyOverviewResponse:
-    month_start = datetime.now(timezone.utc).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0
+async def get_occasions(month: str | None = None) -> OccasionsResponse:
+    """The Egyptian occasions in one month, for the intake screen.
+
+    Read-only and free: the same calendar the planner already uses.
+    """
+    try:
+        month_start = month_start_from(month)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(error),
+        ) from None
+    return OccasionsResponse(
+        month_start=month_start,
+        occasions=[
+            OccasionSuggestion(**item)
+            for item in egypt_occasions_in_month(month_start)
+        ],
     )
+
+
+async def get_monthly_overview(
+    owner_id: UUID,
+    month: str | None = None,
+) -> MonthlyOverviewResponse:
+    """Read one month of intake.
+
+    `month` is "YYYY-MM" and defaults to the current month, so callers that
+    send nothing get exactly the same month they got before.
+    """
+    try:
+        month_start = month_start_from(month)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(error),
+        ) from None
+    month_end = next_month_start(month_start)
     async with async_session_factory() as session:
         doctor = await _get_doctor(session, owner_id)
         monthly = await session.scalar(
@@ -66,6 +120,7 @@ async def get_monthly_overview(owner_id: UUID) -> MonthlyOverviewResponse:
             .where(
                 IdeasModel.company_id == doctor.id,
                 IdeasModel.created_at >= month_start,
+                IdeasModel.created_at < month_end,
             )
             .order_by(IdeasModel.created_at.desc())
         )
@@ -89,6 +144,20 @@ async def get_monthly_overview(owner_id: UUID) -> MonthlyOverviewResponse:
             if monthly
             else []
         ),
+        whats_new=monthly.whats_new if monthly else None,
+        offers_valid_until=monthly.offers_valid_until if monthly else None,
+        key_message=monthly.key_message if monthly else None,
+        changes_from_last_month=monthly.changes_from_last_month if monthly else None,
+        occasions=monthly.occasions if monthly else None,
+        repeated_cases=monthly.repeated_cases if monthly else None,
+        standout_case=monthly.standout_case if monthly else None,
+        focus_service=monthly.focus_service if monthly else None,
+        new_offers=monthly.new_offers if monthly else None,
+        seasonal_angle=monthly.seasonal_angle if monthly else None,
+        social_questions=monthly.social_questions if monthly else None,
+        guidance_changes=monthly.guidance_changes if monthly else None,
+        last_month_feedback=monthly.last_month_feedback if monthly else None,
+        story_to_tell=monthly.story_to_tell if monthly else None,
         ideas_generated=ideas is not None,
         ideas_created_at=ideas.created_at if ideas is not None else None,
         ideas=items,

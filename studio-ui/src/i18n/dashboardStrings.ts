@@ -1,0 +1,28 @@
+export const dashboardStrings = {
+  en: {
+    navHome: 'Dashboard', navPlans: 'Plans', navDesigns: 'Designs', navProfile: 'Profile', signOut: 'Sign out',
+    hello: 'Hello', sub: 'Here is where your content stands for {m}.',
+    bannerTitle: 'Answer {m} questions', bannerText: 'A few short questions so this month’s plan fits you. Your answers save as you go.',
+    bannerCta: 'Start questions', planned: 'Your plan is being prepared.',
+    progress: 'This month', sQuestions: 'Questions', sPlan: 'Plan', sDesigns: 'Designs',
+    done: 'Done', current: 'Next', todo: 'Waiting',
+    latest: 'Latest designs', all: 'View all', noDesigns: 'Designs will appear here once your plan runs.',
+    profile: 'Profile', designsPerMonth: 'designs per month', editProfile: 'Edit profile',
+    topics: 'Offers and topics', editTopics: 'Edit', noTopics: 'Nothing added yet.',
+    plans: 'Recent plans', newPlan: 'New plan', noPlans: 'No plans yet.', posts: 'posts',
+    retry: 'Try again', loadFailed: 'Could not load the dashboard.',
+  },
+  ar: {
+    navHome: 'الرئيسية', navPlans: 'الخطط', navDesigns: 'التصميمات', navProfile: 'الملف الشخصي', signOut: 'تسجيل الخروج',
+    hello: 'أهلاً', sub: 'هذا وضع محتواك لشهر {m}.',
+    bannerTitle: 'جاوب على أسئلة {m}', bannerText: 'أسئلة قصيرة عشان خطة الشهر تناسبك. إجاباتك بتتحفظ تلقائيًا.',
+    bannerCta: 'ابدأ الأسئلة', planned: 'جاري تجهيز خطتك.',
+    progress: 'هذا الشهر', sQuestions: 'الأسئلة', sPlan: 'الخطة', sDesigns: 'التصميمات',
+    done: 'تم', current: 'التالي', todo: 'في الانتظار',
+    latest: 'أحدث التصميمات', all: 'عرض الكل', noDesigns: 'التصميمات هتظهر هنا بعد تنفيذ الخطة.',
+    profile: 'الملف الشخصي', designsPerMonth: 'تصميم في الشهر', editProfile: 'تعديل الملف',
+    topics: 'العروض والمواضيع', editTopics: 'تعديل', noTopics: 'لم يتم إضافة شيء.',
+    plans: 'أحدث الخطط', newPlan: 'خطة جديدة', noPlans: 'لا توجد خطط.', posts: 'منشور',
+    retry: 'حاول مرة أخرى', loadFailed: 'تعذر تحميل الصفحة.',
+  },
+}

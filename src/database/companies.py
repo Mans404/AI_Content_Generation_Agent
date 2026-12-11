@@ -21,7 +21,13 @@ if database_url.startswith("postgresql://"):
 #--- Read the database URL from the alembic.ini file
 
 
-engine = create_async_engine(database_url)
+engine = create_async_engine(
+    database_url,
+    pool_size=2,
+    max_overflow=1,
+    pool_pre_ping=True,
+    pool_recycle=1800,
+)
 async_session_factory = async_sessionmaker(
     engine,
     class_=AsyncSession,

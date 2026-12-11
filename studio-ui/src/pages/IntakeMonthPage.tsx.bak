@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ApiError } from '../api/client'
+import { getOccasions, saveMonthlyIntake, startPlanning } from '../api/intake'
+import type { MonthlyIntakePayload, OccasionSuggestion } from '../api/intake'
+import { getMonthlyOverview, getProfile } from '../api/profile'
+import AddChip from '../components/AddChip'
+import ConfirmDialog from '../components/ConfirmDialog'
+import Chips from '../components/Chips'
+import WizardShell from '../components/WizardShell'
+import type { SaveState } from '../components/WizardShell'
+import { useLang } from '../i18n/LangContext'
+import { intakeStrings } from '../i18n/intakeStrings'
+
+type StepKey = 'whatsNew' | 'offers' | 'occasions' | 'keyMessage' | 'changes'
+
+const SAVE_DELAY = 800
+
+function previousMonth(): string {
+  const d = new Date()
+  d.setDate(1)
+  d.setMonth(d.getMonth() - 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+function dayLabel(iso: string, lang: 'en' | 'ar'): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+function monthLabel(iso: string | null, lang: 'en' | 'ar'): string {
+  if (!iso) return ''
+  return new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+export default function IntakeMonthPage() {
+  const { lang } = useLang()
+  const s = intakeStrings[lang]
+  const navigate = useNavigate()
+  const sep = lang === 'ar' ? '، ' : ', '
+
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [noProfile, setNoProfile] = useState(false)
+
+  const [whatsNew, setWhatsNew] = useState('')
+  const [offers, setOffers] = useState<string[]>([])
+  const [validUntil, setValidUntil] = useState('')
+  const [occasions, setOccasions] = useState<string[] | null>(null)
+  const [occOptions, setOccOptions] = useState<OccasionSuggestion[]>([])
+  const [keyMessage, setKeyMessage] = useState('')
+  const [changes, setChanges] = useState('')
+  const [lastChanges, setLastChanges] = useState('')
+  const [hasLastMonth, setHasLastMonth] = useState(false)
+  const [monthStart, setMonthStart] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+
+  const [step, setStep] = useState(0)
+  const [ready, setReady] = useState(false)
+  const [save, setSave] = useState<SaveState>('idle')
+  const [planning, setPlanning] = useState(false)
+  const [planError, setPlanError] = useState<string | null>(null)
+  const [askPlan, setAskPlan] = useState(false)
+  const busyRef = useRef(false)
+  const timer = useRef<number | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    setNoProfile(false)
+    setReady(false)
+    try {
+      const profile = await getProfile()
+      if (!profile) setNoProfile(true)
+      const [current, prev, occ] = await Promise.all([
+        getMonthlyOverview(),
+        getMonthlyOverview(previousMonth()),
+        getOccasions(),
+      ])
+      setOccOptions(occ.occasions)
+      setMonthStart(current.month_start)
+      setHasLastMonth(prev.topics_saved)
+      setLastChanges(prev.changes_from_last_month ?? '')
+
+      const fromLastMonth = !current.topics_saved && prev.topics_saved
+      const source = fromLastMonth ? prev : current
+      setOffers(source.doctor_offers)
+      setValidUntil(source.offers_valid_until ?? '')
+      setOccasions(source.occasions)
+      if (fromLastMonth) {
+        // The month-specific answers are asked fresh; only the standing ones carry over.
+        setWhatsNew('')
+        setKeyMessage('')
+        setChanges('')
+        setNote(s.prefilled)
+      } else {
+        setWhatsNew(source.whats_new ?? '')
+        setKeyMessage(source.key_message ?? '')
+        setChanges(source.changes_from_last_month ?? '')
+        setNote(current.topics_saved ? s.resumed : null)
+      }
+      setReady(true)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) setNoProfile(true)
+      else setLoadError(err instanceof ApiError ? err.message : s.loadFailed)
+    } finally {
+      setLoading(false)
+    }
+  }, [s.loadFailed, s.prefilled, s.resumed])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const payload = useMemo<MonthlyIntakePayload>(
+    () => ({
+      doctor_offers: offers,
+      offers_valid_until: validUntil || null,
+      whats_new: whatsNew.trim(),
+      key_message: keyMessage.trim(),
+      changes_from_last_month: changes.trim(),
+      occasions,
+    }),
+    [offers, validUntil, whatsNew, keyMessage, changes, occasions],
+  )
+  const latest = useRef(payload)
+  latest.current = payload
+
+  const push = useCallback(async (p: MonthlyIntakePayload) => {
+    setSave('saving')
+    try {
+      await saveMonthlyIntake(p)
+      setSave('saved')
+    } catch {
+      setSave('error')
+    }
+  }, [])
+
+  // Autosave: he can close the tab and come back to the same answers.
+  useEffect(() => {
+    if (!ready) return
+    if (timer.current) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => {
+      void push(payload)
+    }, SAVE_DELAY)
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current)
+    }
+  }, [payload, ready, push])
+
+  const steps = useMemo<StepKey[]>(() => {
+    const list: StepKey[] = ['whatsNew', 'offers']
+    if (occOptions.length) list.push('occasions')
+    list.push('keyMessage')
+    if (hasLastMonth) list.push('changes')
+    return list
+  }, [occOptions, hasLastMonth])
+
+  const titles: Record<StepKey, { title: string; hint: string }> = {
+    whatsNew: { title: s.qWhatsNew, hint: s.qWhatsNewHint },
+    offers: { title: s.qOffers, hint: s.qOffersHint },
+    occasions: { title: s.qOccasions, hint: s.qOccasionsHint },
+    keyMessage: { title: s.qKeyMessage, hint: s.qKeyMessageHint },
+    changes: { title: s.qChanges, hint: s.qChangesHint },
+  }
+
+  const isSummary = step >= steps.length
+  const current = steps[Math.min(step, steps.length - 1)]
+
+  const allOccasions = useMemo(() => occOptions.map((o) => o.value), [occOptions])
+  const chosenOccasions = occasions ?? allOccasions
+  const occasionLabel = (value: string): string => {
+    const found = occOptions.find((o) => o.value === value)
+    if (!found) return value
+    const name = lang === 'ar' ? (found.name_ar ?? found.name) : found.name
+    const day = new Date(`${found.date}T00:00:00`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+      day: 'numeric',
+      month: 'long',
+    })
+    return `${day} · ${name}`
+  }
+
+  function goNext() {
+    setPlanError(null)
+    setStep((n) => Math.min(n + 1, steps.length))
+  }
+  function goBack() {
+    setPlanError(null)
+    setStep((n) => Math.max(n - 1, 0))
+  }
+
+  function toggleOccasion(value: string) {
+    const list = chosenOccasions
+    setOccasions(list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
+  }
+
+  async function plan() {
+    if (busyRef.current) return
+    busyRef.current = true
+    setPlanning(true)
+    setPlanError(null)
+    try {
+      if (timer.current) window.clearTimeout(timer.current)
+      await saveMonthlyIntake(latest.current)
+      await startPlanning()
+      navigate('/topics', { state: { planned: true } })
+    } catch (err) {
+      setPlanError(err instanceof ApiError ? err.message : s.planFailed)
+    } finally {
+      busyRef.current = false
+      setPlanning(false)
+    }
+  }
+
+  const summaryRows = useMemo(() => {
+    const rows: Array<{ key: StepKey; value: string }> = [
+      { key: 'whatsNew', value: whatsNew.trim() },
+      {
+        key: 'offers',
+        value: offers.length
+          ? `${offers.join(sep)}${validUntil ? ` — ${s.validUntil} ${dayLabel(validUntil, lang)}` : ''}`
+          : '',
+      },
+    ]
+    if (occOptions.length) {
+      rows.push({
+        key: 'occasions',
+        value: chosenOccasions.length ? chosenOccasions.map(occasionLabel).join(sep) : '',
+      })
+    }
+    rows.push({ key: 'keyMessage', value: keyMessage.trim() })
+    if (hasLastMonth) rows.push({ key: 'changes', value: changes.trim() })
+    return rows
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [whatsNew, offers, validUntil, chosenOccasions, keyMessage, changes, occOptions.length, hasLastMonth, sep, s.validUntil, lang])
+
+  if (loading) {
+    return (
+      <section className="page">
+        <div className="stack">
+          <div className="skeleton tall" />
+          <div className="skeleton tall" />
+        </div>
+      </section>
+    )
+  }
+
+  if (noProfile) {
+    return (
+      <section className="page">
+        <div className="card empty-card">
+          <h3>{s.noProfileTitle}</h3>
+          <p className="muted">{s.noProfileText}</p>
+          <Link className="btn primary" to="/start">
+            {s.goSetup}
+          </Link>
+        </div>
+      </section>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <section className="page">
+        <div className="stack">
+          <div className="error-box">{loadError}</div>
+          <div>
+            <button className="btn" onClick={() => void load()}>
+              {s.retry}
+            </button>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  if (isSummary) {
+    return (
+      <WizardShell
+        total={steps.length}
+        index={steps.length - 1}
+        title={s.summaryTitle}
+        hint={s.summaryText}
+        save={save}
+        onRetrySave={() => void push(latest.current)}
+        onBack={goBack}
+        footer={
+          <div className="wizard-foot">
+            <button type="button" className="btn" onClick={goBack} disabled={planning}>
+              {s.back}
+            </button>
+            <div className="row">
+              <span className="small muted">{s.free}</span>
+              <button type="button" className="btn primary" onClick={() => setAskPlan(true)} disabled={planning}>
+                {planning ? s.planning : s.plan}
+              </button>
+            </div>
+          </div>
+        }
+      >
+        <div className="review-list">
+          {summaryRows.map((row) => (
+            <div className="review-row" key={row.key}>
+              <span className="review-label">{titles[row.key].title}</span>
+              <span className={row.value ? 'review-value' : 'review-value empty'} dir="auto">
+                {row.value || s.notAnswered}
+              </span>
+              <button
+                type="button"
+                className="btn text tiny"
+                disabled={planning}
+                onClick={() => setStep(steps.indexOf(row.key))}
+              >
+                {s.edit}
+              </button>
+            </div>
+          ))}
+        </div>
+        {planning ? <div className="notice plan-wait">{s.planning}</div> : null}
+        {planError ? <div className="error-box">{planError}</div> : null}
+        {askPlan ? (
+          <ConfirmDialog
+            title={s.planConfirmTitle}
+            confirmText={s.planConfirmYes}
+            busy={planning}
+            onConfirm={() => {
+              setAskPlan(false)
+              void plan()
+            }}
+            onCancel={() => setAskPlan(false)}
+          >
+            <p>{s.planConfirmText}</p>
+          </ConfirmDialog>
+        ) : null}
+      </WizardShell>
+    )
+  }
+
+  return (
+    <WizardShell
+      total={steps.length}
+      index={step}
+      title={titles[current].title}
+      hint={titles[current].hint}
+      save={save}
+      onRetrySave={() => void push(latest.current)}
+      onBack={step > 0 ? goBack : undefined}
+      onNext={goNext}
+      note={step === 0 ? note : null}
+    >
+      {current === 'whatsNew' ? (
+        <div className="stack">
+          <textarea
+            className="big-text"
+            dir="auto"
+            rows={4}
+            value={whatsNew}
+            maxLength={2000}
+            autoFocus
+            placeholder={s.qWhatsNewHint}
+            aria-label={titles.whatsNew.title}
+            onChange={(e) => setWhatsNew(e.target.value)}
+          />
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setWhatsNew('')}>
+              {s.whatsNewNone}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {current === 'offers' ? (
+        <div className="stack">
+          <AddChip
+            placeholder={s.offerPlaceholder}
+            onAdd={(v) => setOffers((list) => (list.includes(v) ? list : [...list, v]))}
+          />
+          {offers.length ? (
+            <div className="chips">
+              {offers.map((v) => (
+                <span className="chip" key={v} dir="auto">
+                  {v}
+                  <button type="button" aria-label={`${s.edit} ${v}`} onClick={() => setOffers((l) => l.filter((x) => x !== v))}>
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {offers.length ? (
+            <label className="field">
+              {s.validUntil}
+              <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+            </label>
+          ) : (
+            <div className="row">
+              <button type="button" className="btn" onClick={() => setOffers([])}>
+                {s.offersNone}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {current === 'occasions' ? (
+        <div className="stack">
+          <Chips
+            options={occOptions.map((o) => ({ value: o.value, label: occasionLabel(o.value) }))}
+            selected={chosenOccasions}
+            label={titles.occasions.title}
+            onToggle={toggleOccasion}
+          />
+          <AddChip placeholder={s.occasionAdd} onAdd={(v) => setOccasions([...chosenOccasions, v])} />
+          {chosenOccasions.length === 0 ? (
+            <div className="row">
+              <button type="button" className="btn" onClick={() => setOccasions([])}>
+                {s.occasionsNone}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {current === 'keyMessage' ? (
+        <textarea
+          className="big-text"
+          dir="auto"
+          rows={4}
+          value={keyMessage}
+          maxLength={2000}
+          autoFocus
+          placeholder={s.qKeyMessageHint}
+          aria-label={titles.keyMessage.title}
+          onChange={(e) => setKeyMessage(e.target.value)}
+        />
+      ) : null}
+
+      {current === 'changes' ? (
+        <div className="stack">
+          <textarea
+            className="big-text"
+            dir="auto"
+            rows={4}
+            value={changes}
+            maxLength={2000}
+            autoFocus
+            placeholder={lastChanges || s.qChangesHint}
+            aria-label={titles.changes.title}
+            onChange={(e) => setChanges(e.target.value)}
+          />
+        </div>
+      ) : null}
+
+      {monthStart ? <p className="small muted month-line">{monthLabel(monthStart, lang)}</p> : null}
+    </WizardShell>
+  )
+}

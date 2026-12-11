@@ -12,6 +12,7 @@ export default function Layout() {
         <BrandMark />
         <nav className="nav">
           <NavLink to="/profile">{t('navProfile')}</NavLink>
+          <NavLink to="/intake">{t('navIntake')}</NavLink>
           <NavLink to="/topics">{t('navTopics')}</NavLink>
           <NavLink to="/plans/new">{t('navPlan')}</NavLink>
           <NavLink to="/plans" end>{t('navPlans')}</NavLink>

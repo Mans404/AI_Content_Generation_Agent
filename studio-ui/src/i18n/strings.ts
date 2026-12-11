@@ -3,6 +3,7 @@ export type Lang = 'en' | 'ar'
 const en = {
   tagline: 'for clinics',
   navProfile: 'My profile',
+  navIntake: 'Monthly questions',
   navTopics: "This month's topics",
   navPlan: 'Plan posts',
   navPlans: 'My plans',
@@ -41,6 +42,7 @@ const en = {
 const ar: typeof en = {
   tagline: 'للعيادات',
   navProfile: 'ملفي',
+  navIntake: 'أسئلة الشهر',
   navTopics: 'موضوعات الشهر',
   navPlan: 'تخطيط البوستات',
   navPlans: 'خططي',

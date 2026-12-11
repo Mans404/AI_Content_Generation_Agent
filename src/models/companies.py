@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 from sqlalchemy import (
+    Date,
     DateTime,
     Enum as SQLAlchemyEnum,
     ForeignKey,
@@ -8,6 +9,7 @@ from sqlalchemy import (
     Integer,
     JSON,
     String,
+    Text,
     UniqueConstraint,
     text,
     Uuid,
@@ -37,6 +39,7 @@ class DoctorModel(Base):
         nullable=True,
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    city: Mapped[str | None] = mapped_column(String(200), nullable=True)
     language: Mapped[DoctorLanguage] = mapped_column(
         default=DoctorLanguage.EN,
         nullable=False,
@@ -72,6 +75,25 @@ class DoctorModel(Base):
     designs_per_month: Mapped[int] = mapped_column(
         nullable=False,
         default=10,
+    )
+    # The permanent answers: asked once, then re-asked every six months.
+    # Every one is nullable, and NULL means "not answered", never "".
+    cases_seen: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ideal_patient: Mapped[str | None] = mapped_column(Text, nullable=True)
+    common_questions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    misconceptions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    off_limits: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    on_camera: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    admired_doctors: Mapped[str | None] = mapped_column(Text, nullable=True)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    opening_hours: Mapped[str | None] = mapped_column(Text, nullable=True)
+    prices: Mapped[str | None] = mapped_column(Text, nullable=True)
+    booking_channels: Mapped[str | None] = mapped_column(Text, nullable=True)
+    credentials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    permanent_answered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -114,6 +136,21 @@ class MonthlyIdeasModel(Base):
         nullable=False,
         default=list,
     )
+    whats_new: Mapped[str | None] = mapped_column(Text, nullable=True)
+    offers_valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    key_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    changes_from_last_month: Mapped[str | None] = mapped_column(Text, nullable=True)
+    occasions: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # The nine monthly questions. NULL means "not answered this month".
+    repeated_cases: Mapped[str | None] = mapped_column(Text, nullable=True)
+    standout_case: Mapped[str | None] = mapped_column(Text, nullable=True)
+    focus_service: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_offers: Mapped[str | None] = mapped_column(Text, nullable=True)
+    seasonal_angle: Mapped[str | None] = mapped_column(Text, nullable=True)
+    social_questions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guidance_changes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_month_feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    story_to_tell: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { getProfile } from '../api/profile'
 import type { ProfileRead } from '../api/profile'
+import RefreshBanner from '../components/RefreshBanner'
 import { useLang } from '../i18n/LangContext'
 import { profileStrings, specialties } from '../i18n/profileStrings'
 
@@ -58,6 +59,7 @@ export default function ProfilePage() {
       </div>
 
       {justSaved ? <div className="badge ok wide">{p.saved}</div> : null}
+      <RefreshBanner />
       {loading ? <div className="stack"><div className="skeleton tall" /><div className="skeleton tall" /></div> : null}
       {loadError ? (
         <div className="stack">

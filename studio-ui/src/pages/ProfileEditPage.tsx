@@ -33,6 +33,7 @@ export default function ProfileEditPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [name, setName] = useState('')
+  const [city, setCity] = useState('')
   const [specialty, setSpecialty] = useState('other')
   const [postLang, setPostLang] = useState<'EN' | 'AR'>('EN')
   const [designs, setDesigns] = useState(10)
@@ -55,6 +56,7 @@ export default function ProfileEditPage() {
       const r = await getProfile()
       setExisting(r)
       setName(r.doctor_name)
+      setCity(r.city ?? '')
       setSpecialty(r.doctor_specialization)
       setPostLang(r.language)
       setDesigns(r.designs_per_month)
@@ -95,6 +97,7 @@ export default function ProfileEditPage() {
     if (!existing?.picture_url && !photo) return setError(p.needPhoto)
     const form = new FormData()
     form.append('doctor_name', name.trim())
+    form.append('city', city.trim())
     form.append('doctor_specialization', specialty)
     form.append('language', postLang)
     form.append('designs_per_month', String(designs))
@@ -119,7 +122,8 @@ export default function ProfileEditPage() {
   const same = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b)
   const dirty = existing
     ? name.trim() !== existing.doctor_name || specialty !== existing.doctor_specialization || postLang !== existing.language ||
-      designs !== existing.designs_per_month || !same(audiences, existing.audiences) ||
+      designs !== existing.designs_per_month || city.trim() !== (existing.city ?? '') ||
+      !same(audiences, existing.audiences) ||
       !same(procedures, existing.types_of_medical_procedures) || !same(strengths, existing.strengths) || !!photo || !!logo
     : !!(name.trim() || audiences.length || procedures.length || strengths.length || photo || logo)
   function cancel() {
@@ -154,6 +158,9 @@ export default function ProfileEditPage() {
             <div className="form-grid">
               <label className="field">{p.name}
                 <input value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label className="field">{p.city}
+                <input value={city} maxLength={200} onChange={(e) => setCity(e.target.value)} />
               </label>
               <label className="field">{p.specialty}
                 <select value={specialty} onChange={(e) => setSpecialty(e.target.value)}>

@@ -199,8 +199,8 @@ python -m src.autopilot_worker
 
 ```powershell
 $env:REVIEW_FLOW_ENABLED = "true"
-$env:REVIEW_PUBLISH_ENABLED = "false"
-$env:REVIEW_REGENERATE_ENABLED = "false"
+$env:REVIEW_PUBLISH_ENABLED = "true"
+$env:REVIEW_REGENERATE_ENABLED = "true"
 python -m src.review_worker
 ```
 
